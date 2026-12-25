@@ -11,7 +11,11 @@ from ai_matching import (
     calculate_semantic_similarity,
     analyze_skill_match
 )
-from database import save_resume_record
+
+from database import (
+    save_resume_record,
+    upload_resume_to_storage
+)
 
 
 # --------------------------------------------------
@@ -24,6 +28,7 @@ st.set_page_config(
     layout="wide"
 )
 
+
 # --------------------------------------------------
 # RECRUITER LOGIN PROTECTION
 # --------------------------------------------------
@@ -35,6 +40,7 @@ if "recruiter_id" not in st.session_state:
     )
 
     st.stop()
+
 
 # --------------------------------------------------
 # CUSTOM DESIGN
@@ -71,6 +77,7 @@ st.markdown("""
 # --------------------------------------------------
 
 def extract_pdf_text(uploaded_file):
+
     reader = PyPDF2.PdfReader(
         io.BytesIO(uploaded_file.getvalue())
     )
@@ -84,6 +91,7 @@ def extract_pdf_text(uploaded_file):
 
 
 def find_candidate_name(text):
+
     lines = [
         line.strip()
         for line in text.splitlines()
@@ -91,10 +99,18 @@ def find_candidate_name(text):
     ]
 
     for line in lines[:8]:
+
         if (
             len(line) <= 55
-            and not re.search(r'@|http|resume|curriculum|phone', line, re.I)
-            and re.fullmatch(r"[A-Za-z][A-Za-z .'-]+", line)
+            and not re.search(
+                r'@|http|resume|curriculum|phone',
+                line,
+                re.I
+            )
+            and re.fullmatch(
+                r"[A-Za-z][A-Za-z .'-]+",
+                line
+            )
         ):
             return line
 
@@ -102,6 +118,7 @@ def find_candidate_name(text):
 
 
 def extract_contact_details(text):
+
     email = re.search(
         r'[\w.+-]+@[\w-]+\.[\w.-]+',
         text
@@ -126,6 +143,7 @@ def extract_contact_details(text):
 
 
 def extract_sections(text):
+
     headings = [
         "education",
         "work experience",
@@ -147,23 +165,34 @@ def extract_sections(text):
     current_section = None
 
     for line in lines:
+
         clean = line.strip()
 
         if not clean:
             continue
 
-        normalized = re.sub(r'[^a-z ]', '', clean.lower()).strip()
+        normalized = re.sub(
+            r'[^a-z ]',
+            '',
+            clean.lower()
+        ).strip()
 
         matched_heading = next(
-            (heading for heading in headings
-             if normalized == heading),
+            (
+                heading
+                for heading in headings
+                if normalized == heading
+            ),
             None
         )
 
         if matched_heading:
+
             current_section = matched_heading
             sections[current_section] = []
+
         elif current_section:
+
             sections[current_section].append(clean)
 
     return sections
@@ -174,6 +203,7 @@ def analyse_resume(uploaded_file, required_skills):
     text = extract_pdf_text(uploaded_file)
 
     if not text.strip():
+
         raise ValueError(
             "No readable text found. This may be a scanned PDF."
         )
@@ -193,6 +223,7 @@ def analyse_resume(uploaded_file, required_skills):
 
         if re.search(pattern, normalized_text):
             matched.append(skill)
+
         else:
             missing.append(skill)
 
@@ -210,24 +241,34 @@ def analyse_resume(uploaded_file, required_skills):
     candidate_name = find_candidate_name(text)
 
     # Basic completeness checks
+
     checks = {
+
         "Email present": contact["Email"] != "Not detected",
+
         "Phone present": contact["Phone"] != "Not detected",
+
         "Education section": "education" in sections,
+
         "Experience section": (
             "experience" in sections
             or "work experience" in sections
             or "professional experience" in sections
             or "internships" in sections
         ),
+
         "Projects section": "projects" in sections,
+
         "Skills section": (
             "skills" in sections
             or "technical skills" in sections
         ),
+
         "Certifications section": "certifications" in sections
     }
+
     completed = sum(checks.values())
+
     completeness = completed / len(checks) * 100
 
     ai_result = analyze_skill_match(
@@ -236,7 +277,7 @@ def analyse_resume(uploaded_file, required_skills):
     )
 
     return {
-    
+
         "name": candidate_name,
         "filename": uploaded_file.name,
         "score": score,
@@ -247,6 +288,7 @@ def analyse_resume(uploaded_file, required_skills):
         "ai_matched": ai_result["matched_skills"],
         "ai_missing": ai_result["missing_skills"],
         "ai_skill_details": ai_result["skill_details"],
+
         "contact": contact,
         "sections": sections,
         "checks": checks,
@@ -286,10 +328,19 @@ RESUME SECTION CHECKLIST
 """
 
     for name, status in result["checks"].items():
-        report += f"\n{name}: {'Present' if status else 'Not detected'}"
 
-    report += "\n\nIMPORTANT: This is an automated preliminary analysis. "
-    report += "It does not guarantee ATS compatibility or hiring suitability."
+        report += (
+            f"\n{name}: "
+            f"{'Present' if status else 'Not detected'}"
+        )
+
+    report += (
+        "\n\nIMPORTANT: This is an automated preliminary analysis. "
+    )
+
+    report += (
+        "It does not guarantee ATS compatibility or hiring suitability."
+    )
 
     return report
 
@@ -321,6 +372,7 @@ col1, col2 = st.columns(2)
 departments = get_departments()
 
 with col1:
+
     department = st.selectbox(
         "Select Department",
         departments
@@ -329,6 +381,7 @@ with col1:
 job_roles = get_job_roles(department)
 
 with col2:
+
     job_role = st.selectbox(
         "Select Target Job Role",
         job_roles
@@ -338,6 +391,7 @@ required_skills = get_required_skills(
     department,
     job_role
 )
+
 st.markdown("### 📝 Choose Job Requirement Method")
 
 job_mode = st.radio(
@@ -350,7 +404,9 @@ job_mode = st.radio(
 )
 
 if "applied_skills" not in st.session_state:
+
     st.session_state.applied_skills = []
+
 
 if job_mode == "Custom Job Description":
 
@@ -360,7 +416,10 @@ if job_mode == "Custom Job Description":
         height=180
     )
 
-    if st.button("🚀 Apply Job Description", use_container_width=True):
+    if st.button(
+        "🚀 Apply Job Description",
+        use_container_width=True
+    ):
 
         if custom_job_description.strip():
 
@@ -369,6 +428,7 @@ if job_mode == "Custom Job Description":
             )
 
             if detected_skills:
+
                 st.session_state.applied_skills = detected_skills
 
                 st.success(
@@ -376,23 +436,32 @@ if job_mode == "Custom Job Description":
                 )
 
                 st.write("**Detected Skills:**")
+
                 st.write(", ".join(detected_skills))
 
             else:
+
                 st.session_state.applied_skills = []
+
                 st.warning("No recognised skills detected.")
 
         else:
+
             st.session_state.applied_skills = []
+
             st.warning("Please enter a Job Description.")
 
     active_required_skills = st.session_state.applied_skills
 
 else:
+
     active_required_skills = required_skills
 
+
 with st.expander("View Required Skills"):
+
     st.write(", ".join(active_required_skills))
+
 
 st.divider()
 
@@ -408,6 +477,7 @@ uploaded_files = st.file_uploader(
     type=["pdf"],
     accept_multiple_files=True
 )
+
 
 if uploaded_files:
 
@@ -434,22 +504,36 @@ if uploaded_files:
         for index, uploaded_file in enumerate(uploaded_files):
 
             try:
+
+                # Analyse resume
+
                 result = analyse_resume(
                     uploaded_file,
                     active_required_skills
                 )
 
-                results.append(result)
+                # Upload PDF to Supabase Storage
+
+                storage_path = upload_resume_to_storage(
+                    uploaded_file,
+                    st.session_state["recruiter_id"]
+                )
+
+                # Save resume details and storage path
 
                 save_resume_record(
-    result["name"],
-    result["filename"],
-    job_role,
-    result["score"],
-    st.session_state["recruiter_id"]
-)
+                    result["name"],
+                    result["filename"],
+                    job_role,
+                    result["score"],
+                    st.session_state["recruiter_id"],
+                    storage_path=storage_path
+                )
+
+                results.append(result)
 
             except Exception as error:
+
                 st.error(
                     f"{uploaded_file.name}: {error}"
                 )
@@ -459,7 +543,9 @@ if uploaded_files:
             )
 
         st.session_state["resume_results"] = results
+
         st.session_state["job_department"] = department
+
         st.session_state["job_role"] = job_role
 
         st.success(
@@ -476,6 +562,7 @@ if st.session_state.get("resume_results"):
     results = st.session_state["resume_results"]
 
     department = st.session_state["job_department"]
+
     job_role = st.session_state["job_role"]
 
     st.divider()
@@ -490,7 +577,10 @@ if st.session_state.get("resume_results"):
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric("Total Candidates", len(results))
+    col1.metric(
+        "Total Candidates",
+        len(results)
+    )
 
     col2.metric(
         "Average Skill Match",
@@ -514,6 +604,7 @@ if st.session_state.get("resume_results"):
     st.divider()
 
     # Candidate comparison
+
     st.subheader("🏆 Candidate Comparison")
 
     ranking = sorted(
@@ -523,6 +614,7 @@ if st.session_state.get("resume_results"):
     )
 
     comparison = pd.DataFrame([
+
         {
             "Rank": index + 1,
             "Candidate": result["name"],
@@ -530,7 +622,9 @@ if st.session_state.get("resume_results"):
             "Skill Match": f"{result['score']:.1f}%",
             "Resume Completeness": f"{result['completeness']:.1f}%"
         }
+
         for index, result in enumerate(ranking)
+
     ])
 
     st.dataframe(
@@ -542,13 +636,17 @@ if st.session_state.get("resume_results"):
     st.subheader("📈 Candidate Skill Match Chart")
 
     chart_data = pd.DataFrame({
+
         "Candidate": [
             f"Candidate {i + 1} - {r['name']}"
             for i, r in enumerate(ranking)
         ],
+
         "Skill Match (%)": [
-            float(r["score"]) for r in ranking
+            float(r["score"])
+            for r in ranking
         ]
+
     })
 
     st.bar_chart(
@@ -562,6 +660,7 @@ if st.session_state.get("resume_results"):
     st.divider()
 
     # Individual detailed reports
+
     st.header("📑 Individual Candidate Reports")
 
     for index, result in enumerate(ranking):
@@ -574,14 +673,28 @@ if st.session_state.get("resume_results"):
             left, right = st.columns(2)
 
             with left:
+
                 st.markdown("### 👤 Personal Details")
 
                 st.write("**Name:**", result["name"])
-                st.write("**Email:**", result["contact"]["Email"])
-                st.write("**Phone:**", result["contact"]["Phone"])
-                st.write("**LinkedIn:**", result["contact"]["LinkedIn"])
+
+                st.write(
+                    "**Email:**",
+                    result["contact"]["Email"]
+                )
+
+                st.write(
+                    "**Phone:**",
+                    result["contact"]["Phone"]
+                )
+
+                st.write(
+                    "**LinkedIn:**",
+                    result["contact"]["LinkedIn"]
+                )
 
             with right:
+
                 st.markdown("### 📊 Resume Scores")
 
                 st.metric(
@@ -597,18 +710,29 @@ if st.session_state.get("resume_results"):
             st.divider()
 
             # Skills
+
             st.markdown("### ✅ Matched Skills")
 
             if result["matched"]:
-                st.success(", ".join(result["matched"]))
+
+                st.success(
+                    ", ".join(result["matched"])
+                )
+
             else:
+
                 st.info("No matched skills detected.")
 
             st.markdown("### ❌ Missing Skills")
 
             if result["missing"]:
-                st.warning(", ".join(result["missing"]))
+
+                st.warning(
+                    ", ".join(result["missing"])
+                )
+
             else:
+
                 st.success("All required skills detected!")
 
             st.markdown("### 💪 Candidate Strengths")
@@ -616,21 +740,34 @@ if st.session_state.get("resume_results"):
             strengths = []
 
             if result["matched"]:
+
                 strengths.append(
                     "Demonstrates the following required skills: "
                     + ", ".join(result["matched"])
                 )
 
             if result["checks"]["Education section"]:
-                strengths.append("Education section detected.")
+
+                strengths.append(
+                    "Education section detected."
+                )
 
             if result["checks"]["Projects section"]:
-                strengths.append("Projects section detected.")
+
+                strengths.append(
+                    "Projects section detected."
+                )
 
             if result["checks"]["Certifications section"]:
-                strengths.append("Certifications section detected.")
 
-            for strength in strengths or ["No specific strengths detected automatically."]:
+                strengths.append(
+                    "Certifications section detected."
+                )
+
+            for strength in strengths or [
+                "No specific strengths detected automatically."
+            ]:
+
                 st.write("•", strength)
 
             st.markdown("### ⚠️ Areas for Improvement")
@@ -638,28 +775,41 @@ if st.session_state.get("resume_results"):
             improvements = []
 
             if result["missing"]:
+
                 improvements.append(
                     "Consider developing these missing skills: "
                     + ", ".join(result["missing"])
                 )
 
             for name, status in result["checks"].items():
+
                 if not status:
+
                     improvements.append(
                         f"{name} was not detected."
                     )
 
-            for item in improvements or ["No missing checklist items detected."]:
+            for item in improvements or [
+                "No missing checklist items detected."
+            ]:
+
                 st.write("•", item)
 
             st.markdown("### 📋 Resume Section Checklist")
 
             checklist = pd.DataFrame([
+
                 {
                     "Section": name,
-                    "Status": "✅ Present" if status else "❌ Not detected"
+                    "Status": (
+                        "✅ Present"
+                        if status
+                        else "❌ Not detected"
+                    )
                 }
+
                 for name, status in result["checks"].items()
+
             ])
 
             st.dataframe(
@@ -669,15 +819,15 @@ if st.session_state.get("resume_results"):
             )
 
             # Extracted sections
+
             st.markdown("### 📚 Extracted Resume Information")
 
             if result["sections"]:
 
                 for section, content in result["sections"].items():
 
-                    with st.expander(
-                        section.title()
-                    ):
+                    with st.expander(section.title()):
+
                         st.write(
                             "\n".join(content)
                             if content
@@ -685,11 +835,13 @@ if st.session_state.get("resume_results"):
                         )
 
             else:
+
                 st.info(
                     "Recognised resume section headings were not found."
                 )
 
             # Individual download
+
             report = make_report(
                 result,
                 department,
@@ -710,6 +862,7 @@ if st.session_state.get("resume_results"):
     st.divider()
 
     # Overall CSV export
+
     st.header("📥 Export Candidate Comparison")
 
     csv_data = comparison.to_csv(

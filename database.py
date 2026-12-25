@@ -16,19 +16,34 @@ def get_connection():
     return create_client(url, key)
 
 
-# CHECK DATABASE TABLES
+# CHECK DATABASE TABLES ONLY ONCE
 
-def create_tables():
+@st.cache_resource
+def _check_database_tables():
 
     supabase = get_connection()
 
     supabase.table("recruiters").select("id").limit(1).execute()
     supabase.table("resume_records").select("id").limit(1).execute()
 
+    return True
+
+
+def create_tables():
+
+    _check_database_tables()
+
 
 # SAVE RESUME RECORD
 
-def save_resume_record(name, filename, job_role, match_score, recruiter_id):
+def save_resume_record(
+    name,
+    filename,
+    job_role,
+    match_score,
+    recruiter_id,
+    storage_path=None
+):
 
     supabase = get_connection()
 
@@ -37,12 +52,17 @@ def save_resume_record(name, filename, job_role, match_score, recruiter_id):
         "filename": filename,
         "job_role": job_role,
         "match_score": match_score,
-        "recruiter_id": recruiter_id
+        "recruiter_id": recruiter_id,
+        "storage_path": storage_path
     }).execute()
+
+    # Refresh dashboard data after saving
+    st.cache_data.clear()
 
 
 # GET DASHBOARD STATISTICS
 
+@st.cache_data(ttl=15)
 def get_dashboard_stats(recruiter_id):
 
     supabase = get_connection()
@@ -79,6 +99,7 @@ def get_dashboard_stats(recruiter_id):
 
 # GET RESUME HISTORY
 
+@st.cache_data(ttl=15)
 def get_resume_history(recruiter_id):
 
     supabase = get_connection()
@@ -189,3 +210,26 @@ def authenticate_recruiter(email, password):
         }
 
     return None
+
+
+# UPLOAD RESUME PDF TO SUPABASE STORAGE
+
+def upload_resume_to_storage(uploaded_file, recruiter_id):
+
+    supabase = get_connection()
+
+    file_path = (
+        f"{recruiter_id}/"
+        f"{secrets.token_hex(8)}_{uploaded_file.name}"
+    )
+
+    supabase.storage.from_("resumes").upload(
+        path=file_path,
+        file=uploaded_file.getvalue(),
+        file_options={
+            "content-type": "application/pdf",
+            "upsert": "false"
+        }
+    )
+
+    return file_path
