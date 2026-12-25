@@ -12,3 +12,7 @@ resumes/
 .env
 *.log
 .DS_Store
+.streamlit/secrets.toml.txt
+pages/.streamlit/secrets.toml
+.streamlit/secrets.toml.txt
+pages/.streamlit/secrets.toml
